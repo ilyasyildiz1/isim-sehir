@@ -179,12 +179,13 @@ function act(id,m,c){ // oyuncudan gelen hareket
     H.ans[id]=CATS.map((_,i)=>clean(m.a[i]));
     const f=H.ans[id].filter(Boolean).length,ch=f!==P.filled||m.done;P.filled=f;
     if(m.done){P.done=true;
-      if(f===5&&!H.hurry&&online().some(p=>!p.done)){H.hurry=P.name;H.endAt=Math.min(H.endAt,Date.now()+10000)}
+      if(f===5&&!H.hurry&&online().some(p=>!p.done))startClock(P.name+' bitirdi, acele et!')
       if(online().every(p=>p.done))return review()}
     if(ch)push()}
   if(m.t==='vote'&&H.phase==='review'&&m.who!==id&&H.ans[m.who]&&H.ans[id]&&CATS[m.c]){
     const k=m.c+'|'+m.who,v=H.votes[k]||[];H.votes[k]=v.includes(id)?v.filter(x=>x!==id):[...v,id];push()}
 }
+const startClock=m=>{H.hurry=m;H.endAt=Date.now()+H.cfg.secs*1000}; // süre yalnızca ilk bitirenle başlar
 const online=()=>Object.values(H.players).filter(p=>p.on);
 function nextRound(){
   commit();
@@ -198,10 +199,10 @@ function hostTick(){
   if(!H)return;const now=Date.now();
   if(H.phase==='ready'&&now>=H.endAt){
     let pool=LETTERS.filter(l=>!H.used.includes(l));if(!pool.length){H.used=[];pool=LETTERS}
-    H.letter=pool[rnd(pool.length)];H.used.push(H.letter);H.phase='play';H.endAt=now+H.cfg.secs*1000;
+    H.letter=pool[rnd(pool.length)];H.used.push(H.letter);H.phase='play';H.endAt=0;
     for(const [i,p] of Object.entries(H.players))if(p.on)H.ans[i]=['','','','',''];
     push()}
-  else if(H.phase==='play'&&now>=H.endAt+800)review();
+  else if(H.phase==='play'&&H.endAt&&now>=H.endAt+800)review();
   let ch=false;
   for(const i in H.players){const p=H.players[i];if(i!==pid&&p.on&&now-(seen[i]||0)>14000){drop(i);ch=true}}
   if(ch)push()}
@@ -332,10 +333,10 @@ function lobby(){
   put(el('div',{className:'card mid'},el('p',{className:'mute'},'Oda kodu'),el('div',{id:'code'},code),invite()),
     h?el('div',{className:'card'},el('div',{className:'row'},
         sel('cfgR','Tur sayısı',S.cfg.rounds,[3,5,8,10,15],v=>v+' tur',v=>H.cfg.rounds=v),
-        sel('cfgS','Harf başına süre',S.cfg.secs,[30,45,60,90,120,180],v=>v+' saniye',v=>H.cfg.secs=v)))
-      :el('p',{className:'mid'},S.cfg.rounds+' tur, harf başına '+S.cfg.secs+' saniye'),
+        sel('cfgS','Son süre',S.cfg.secs,[10,15,20,30,45,60],v=>v+' saniye',v=>H.cfg.secs=v)))
+      :el('p',{className:'mid'},S.cfg.rounds+' tur, ilk bitirenden sonra '+S.cfg.secs+' saniye'),
     h?el('button',{className:'main',id:'start',type:'button',disabled:n<2,onclick:nextRound},n<2?'Arkadaşların bekleniyor':'Oyunu başlat ('+n+' kişi)'):el('p',{className:'mid'},'Oda sahibi başlatınca ilk harf gelecek.'),
-    el('div',{className:'card'},el('p',{},'Beş satırı ilk dolduran “Bitirdim”e basar, diğerlerine 10 saniye kalır.'),
+    el('div',{className:'card'},el('p',{},'Harf gelince süre işlemez. Beş satırı ilk dolduran “Bitirdim”e basar, diğerleri için '+S.cfg.secs+' saniye başlar.'),
       el('p',{className:'mute'},'Farklı cevap 10, aynı cevap 5, boş ya da yanlış cevap 0 puan. Yanlış cevaba itiraz edilir, diğer oyuncuların yarısından fazlası itiraz ederse silinir. Aynı odadaysanız ses yankılanmasın diye mikrofonları kapatın.')))}
 function ready(){put(el('p',{className:'mid',style:'margin-top:16px'},S.round+'. tur, harf geliyor'),el('div',{id:'big','aria-hidden':'true'},LETTERS[rnd(LETTERS.length)]))}
 let deb;
@@ -345,15 +346,16 @@ function play(){
     oninput:e=>{mine[i]=e.target.value;store.set('mine',{k,a:mine});btn();clearTimeout(deb);deb=setTimeout(()=>sendA(false),150)},
     onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();i<4?$('c'+(i+1)).focus():$('fin').focus()}}})));
   put(el('div',{},el('div',{id:'head'},el('div',{id:'let','aria-label':'Harf '+S.letter},S.letter),el('div',{style:'flex:1'},el('div',{id:'clock'}),el('div',{id:'track'},el('i')),el('div',{className:'mute',id:'why',role:'status'})))),
-    el('div',{id:'sheet2'},...rows),el('button',{className:'main',id:'fin',type:'button',onclick:()=>{clearTimeout(deb);sendA(true)}}));
+    el('div',{id:'sheet2'},...rows),el('button',{className:'main',id:'fin',type:'button',onclick:()=>{clearTimeout(deb);sendA(true)}}),
+    S.host===pid?el('button',{id:'zor',type:'button',onclick:()=>{startClock('Oda sahibi süreyi başlattı!');push()}},'Kimse bitiremiyorsa süreyi başlat'):null);
   btn();lockUI();$('c0').focus({preventScroll:true});scrollTo(0,0);if(mine.some(Boolean))sendA(false)}
 const sendA=done=>send({t:'ans',round:S.round,a:mine,done});
 const btn=()=>{if($('fin'))$('fin').textContent=S.players[pid]?.done?'Diğerleri bekleniyor':mine.every(x=>clean(x))?'Bitirdim!':'Boş bırakıp bitir'};
-function lockUI(){const d=!!S.players[pid]?.done;CATS.forEach((_,i)=>$('c'+i).disabled=d);$('fin').disabled=d;btn();$('why').textContent=S.hurry?S.hurry+' bitirdi, acele et!':S.round+'. tur / '+S.cfg.rounds}
+function lockUI(){const d=!!S.players[pid]?.done;CATS.forEach((_,i)=>$('c'+i).disabled=d);$('fin').disabled=d;btn();$('why').textContent=S.hurry||'Süre yok, ilk bitiren süreyi başlatır.';$('track').hidden=!S.hurry;if(!S.hurry)$('clock').textContent=S.round+'. tur';if($('zor'))$('zor').hidden=!!S.hurry}
 function tick(){
   const l=Math.max(0,endLocal-Date.now());
   if(S.phase==='ready'&&$('big'))$('big').textContent=LETTERS[rnd(LETTERS.length)];
-  if(S.phase==='play'&&$('clock')){$('clock').textContent=Math.ceil(l/1000);$('track').firstChild.style.width=100*l/(S.cfg.secs*1000)+'%';
+  if(S.phase==='play'&&S.hurry&&$('clock')){$('clock').textContent=Math.ceil(l/1000);$('track').firstChild.style.width=100*l/(S.cfg.secs*1000)+'%';
     if(!l&&!$('fin').disabled){clearTimeout(deb);sendA(false);$('fin').disabled=true;CATS.forEach((_,i)=>$('c'+i).disabled=true)}}}
 function ranking(extra){return el('div',{className:'rank'},...Object.entries(S.players).map(([i,p])=>({i,p,t:p.total+(extra?.[i]||0),e:extra?.[i]})).sort((a,b)=>b.t-a.t).map((x,k,all)=>{
   const pos=1+all.filter(y=>y.t>x.t).length;
