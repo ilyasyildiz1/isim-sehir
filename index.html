@@ -155,7 +155,7 @@ let mine=['','','','',''],mineKey='';
 
 /* ---- oda sahibi ---- */
 const conns={},seen={};
-const fresh=()=>({phase:'lobby',round:0,letter:'',used:[],cfg:{rounds:5,secs:90},players:{},ans:{},votes:{},hurry:'',endAt:0,log:{}});
+const fresh=()=>({phase:'lobby',round:0,letter:'',used:[],cfg:{rounds:5,secs:30},players:{},ans:{},votes:{},hurry:'',endAt:0,log:{}});
 function push(){
   const open=H.phase==='review'||H.phase==='final';
   const pub={...H,log:open?H.log:{},ans:open?H.ans:{},left:Math.max(0,H.endAt-Date.now()),host:pid};
@@ -332,7 +332,7 @@ function lobby(){
   put(el('div',{className:'card mid'},el('p',{className:'mute'},'Oda kodu'),el('div',{id:'code'},code),invite()),
     h?el('div',{className:'card'},el('div',{className:'row'},
         sel('cfgR','Tur sayısı',S.cfg.rounds,[3,5,8,10,15],v=>v+' tur',v=>H.cfg.rounds=v),
-        sel('cfgS','Harf başına süre',S.cfg.secs,[45,60,90,120,180],v=>v+' saniye',v=>H.cfg.secs=v)))
+        sel('cfgS','Harf başına süre',S.cfg.secs,[30,45,60,90,120,180],v=>v+' saniye',v=>H.cfg.secs=v)))
       :el('p',{className:'mid'},S.cfg.rounds+' tur, harf başına '+S.cfg.secs+' saniye'),
     h?el('button',{className:'main',id:'start',type:'button',disabled:n<2,onclick:nextRound},n<2?'Arkadaşların bekleniyor':'Oyunu başlat ('+n+' kişi)'):el('p',{className:'mid'},'Oda sahibi başlatınca ilk harf gelecek.'),
     el('div',{className:'card'},el('p',{},'Beş satırı ilk dolduran “Bitirdim”e basar, diğerlerine 10 saniye kalır.'),
